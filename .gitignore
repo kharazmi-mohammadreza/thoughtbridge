@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Testing / caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Gradio
+.gradio/
+flagged/
+
+# Environment / secrets (never commit)
+.env
+.env.*
+*.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
