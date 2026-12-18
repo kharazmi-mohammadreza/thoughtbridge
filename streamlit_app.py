@@ -165,7 +165,7 @@ def _new_session(thought: str, mode: str):
     intent = extract_intent(thought, mode=mode)
     eng = ClarificationEngine(mode=mode)
     questions = eng.build_questions(intent, lang)
-    st = SessionState(
+    session = SessionState(
         session_id=uuid.uuid4().hex,
         mode=mode,
         thought_text=thought,
@@ -175,20 +175,20 @@ def _new_session(thought: str, mode: str):
         current_index=0,
         stage=Stage.CLARIFY if questions else Stage.GENERATE,
     )
-    st.session_state["st"] = st
+    st.session_state["st"] = session
     st.session_state.pop("answer", None)
-    return st
+    return session
 
 
-def _advance(st: SessionState):
+def _advance(session: SessionState):
     """After an answer is recorded: move to next question or generate."""
-    eng = ClarificationEngine(mode=st.mode)
-    next_q = eng.next_unanswered(st)
-    if next_q is None or eng.sufficient(st, st.intent):
-        st.stage = Stage.GENERATE
-    st.session_state["st"] = st
+    eng = ClarificationEngine(mode=session.mode)
+    next_q = eng.next_unanswered(session)
+    if next_q is None or eng.sufficient(session, session.intent):
+        session.stage = Stage.GENERATE
+    st.session_state["st"] = session
     st.session_state.pop("answer", None)
-    return st
+    return session
 
 
 def _copy_button(text: str, label: str, done_label: str):
@@ -268,11 +268,11 @@ def main() -> None:
             _reset()
             st.rerun()
 
-    st = st.session_state["st"]
+    session = st.session_state["st"]
     mode = mode_choice
 
     # ---------------- Stage 1: Input ----------------
-    if st is None:
+    if session is None:
         thought = st.session_state.get("thought", "")
         thought_box = st.text_area(
             t(lang, "input_label"),
@@ -297,8 +297,8 @@ def main() -> None:
 
     # ---------------- Stages 2 & 3 ----------------
     # 2. Understanding
-    if st.intent is not None:
-        i = st.intent
+    if session.intent is not None:
+        i = session.intent
         panels = []
         panels.append(
             f'<div class="tb-card" {_dir_attr(lang)} style="margin-bottom:10px;">'
@@ -331,13 +331,13 @@ def main() -> None:
         )
 
     # 3. Clarification (only if questions remain)
-    eng = ClarificationEngine(mode=st.mode)
-    next_q = eng.next_unanswered(st)
-    if st.stage == Stage.CLARIFY and next_q is not None:
-        answered = sum(1 for q in st.questions if q.answered)
+    eng = ClarificationEngine(mode=session.mode)
+    next_q = eng.next_unanswered(session)
+    if session.stage == Stage.CLARIFY and next_q is not None:
+        answered = sum(1 for q in session.questions if q.answered)
         st.caption(
-            f"Question {answered + 1} / {len(st.questions)}  ·  "
-            f"Mode: {st.mode}"
+            f"Question {answered + 1} / {len(session.questions)}  ·  "
+            f"Mode: {session.mode}"
         )
         st.markdown(
             f"<div {_dir_attr(lang)}><b>{t(lang, 'clarify_kicker')}:</b> "
@@ -351,43 +351,43 @@ def main() -> None:
         )
         b1, b2, b3 = st.columns(3)
         if b1.button(t(lang, "ask_btn"), type="primary"):
-            eng.record_answer(st, answer)
-            _advance(st)
+            eng.record_answer(session, answer)
+            _advance(session)
             st.rerun()
         if b2.button(t(lang, "skip_btn")):
-            cur = st.current_question()
+            cur = session.current_question()
             if cur is not None and not cur.answered:
                 cur.answered = True
                 cur.answer = "[skipped]"
-            while st.current_index < len(st.questions) and st.questions[st.current_index].answered:
-                st.current_index += 1
-            _advance(st)
+            while session.current_index < len(session.questions) and session.questions[session.current_index].answered:
+                session.current_index += 1
+            _advance(session)
             st.rerun()
         if b3.button(t(lang, "done_clarify")):
-            st.stage = Stage.GENERATE
-            _advance(st)
+            session.stage = Stage.GENERATE
+            _advance(session)
             st.rerun()
         st.session_state["answer"] = answer
         st.divider()
         return
 
     # 4. Final: structured prompt
-    if st.stage in (Stage.GENERATE, Stage.DONE):
-        if st.intent is None:
+    if session.stage in (Stage.GENERATE, Stage.DONE):
+        if session.intent is None:
             st.warning(t(lang, "empty"))
             return
-        if st.stage == Stage.GENERATE:
-            plan = compose_prompt(st.intent, st)
-            st.generated_prompt = plan.generated_prompt
-            st.assumptions = plan.assumptions
-            st.improvement_suggestions = plan.improvement_suggestions
-            st.stage = Stage.DONE
+        if session.stage == Stage.GENERATE:
+            plan = compose_prompt(session.intent, session)
+            session.generated_prompt = plan.generated_prompt
+            session.assumptions = plan.assumptions
+            session.improvement_suggestions = plan.improvement_suggestions
+            session.stage = Stage.DONE
 
         st.markdown(f"<div {_dir_attr(lang)}><b>★ {t(lang, 'final_kicker')}</b></div>",
                     unsafe_allow_html=True)
 
         # Structure summary
-        intent = st.intent
+        intent = session.intent
         st.subheader(t(lang, "structure"))
         lines = []
         if intent and intent.objective:
@@ -403,7 +403,7 @@ def main() -> None:
             st.markdown(f"- {ln}")
 
         st.subheader(t(lang, "assumptions"))
-        assum = list(st.assumptions)
+        assum = list(session.assumptions)
         if intent and intent.missing_information:
             assum.append("Missing: " + "; ".join(intent.missing_information))
         if intent and intent.contradictions:
@@ -415,7 +415,7 @@ def main() -> None:
             st.caption("None detected.")
 
         st.subheader(t(lang, "suggestions"))
-        sugg = list(st.improvement_suggestions)
+        sugg = list(session.improvement_suggestions)
         if sugg:
             for s_ in sugg:
                 st.markdown(f"- {s_}")
@@ -423,7 +423,7 @@ def main() -> None:
             st.caption("The prompt is ready to use as-is.")
 
         st.subheader(t(lang, "construction_kicker"))
-        _copy_button(st.generated_prompt or "", t(lang, "copy_prompt"), t(lang, "copied"))
+        _copy_button(session.generated_prompt or "", t(lang, "copy_prompt"), t(lang, "copied"))
 
         st.divider()
         st.caption(
