@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import sys
 import uuid
+from html import escape
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -192,7 +193,7 @@ def _advance(session: SessionState):
 
 
 def _copy_button(text: str, label: str, done_label: str):
-    esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    esc = escape(text)
     components.html(
         f"""
         <div style="display:flex;gap:10px;align-items:flex-start">
@@ -305,22 +306,22 @@ def main() -> None:
             f'<b>✓ {t(lang, "understand_kicker")}</b><br><br>'
         )
         if i.objective:
-            panels.append(f"<li><b>Objective:</b> {i.objective}</li>")
+            panels.append(f"<li><b>Objective:</b> {escape(i.objective)}</li>")
         if i.expected_outcome:
-            panels.append(f"<li><b>Expected outcome:</b> {i.expected_outcome}</li>")
+            panels.append(f"<li><b>Expected outcome:</b> {escape(i.expected_outcome)}</li>")
         if i.context:
-            panels.append(f"<li><b>Context:</b> {i.context}</li>")
+            panels.append(f"<li><b>Context:</b> {escape(i.context)}</li>")
         if i.requirements:
             panels.append("<li><b>Requirements:</b><ul>"
-                         + "<li>" + "</li><li>".join(i.requirements) + "</li></ul></li>")
+                         + "<li>" + "</li><li>".join(escape(r) for r in i.requirements) + "</li></ul></li>")
         if i.constraints:
             panels.append("<li><b>Constraints:</b><ul>"
-                         + "<li>" + "</li><li>".join(i.constraints) + "</li></ul></li>")
+                         + "<li>" + "</li><li>".join(escape(c) for c in i.constraints) + "</li></ul></li>")
         if i.contradictions:
             panels.append("<li><b>⚠ Contradictions:</b><ul>"
-                         + "<li>" + "</li><li>".join(i.contradictions) + "</li></ul></li>")
+                         + "<li>" + "</li><li>".join(escape(c) for c in i.contradictions) + "</li></ul></li>")
         if i.missing_information:
-            panels.append("<li><b>Missing:</b> " + "; ".join(i.missing_information) + "</li>")
+            panels.append("<li><b>Missing:</b> " + "; ".join(escape(m) for m in i.missing_information) + "</li>")
         if not any((i.objective, i.expected_outcome, i.context, i.requirements,
                     i.constraints)):
             panels.append("<li>No clear structure detected. Add detail.</li>")
@@ -341,7 +342,7 @@ def main() -> None:
         )
         st.markdown(
             f"<div {_dir_attr(lang)}><b>{t(lang, 'clarify_kicker')}:</b> "
-            f"{next_q.text}</div>",
+            f"{escape(next_q.text)}</div>",
             unsafe_allow_html=True,
         )
         answer = st.text_input(
