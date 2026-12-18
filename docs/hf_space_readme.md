@@ -3,9 +3,8 @@ title: ThoughtBridge
 emoji: 🌉
 colorFrom: indigo
 colorTo: blue
-sdk: gradio
-sdk_version: 5.50.0
-app_file: app.py
+sdk: static
+sdk_version: "1.0"
 pinned: false
 license: mit
 short_description: Turn scattered thoughts into structured, portable prompts.
